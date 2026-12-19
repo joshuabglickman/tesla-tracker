@@ -35,7 +35,7 @@ address), and each drive with its start and end places, route and distance. Ever
   from a navigation destination keeps its name.
 - A stop shorter than the 5-minute poll is never seen in Park, so a drive also ends where it comes back into
   one of your named places (e.g. going home for forgotten keys), and the next drive starts there.
-- Data stays on this machine in `data/` (H2 database, plus the app's key pair; in production, `~/.local/share/tesla-tracker/data/`). The location history is
+- Data stays on this machine in `data/` (H2 database, plus the app's key pair; in production, `/srv/tesla-tracker/data/`). The location history is
   sensitive, so the dashboard only listens on localhost.
 
 ## One-time setup
@@ -73,35 +73,44 @@ The dashboard walks you through these steps and tracks which ones are done.
 Production runs on the Linux server in Docker (`compose.prod.yaml`) at http://localhost:8081. That address is
 only reachable from the server itself, because the dashboard has no login.
 
-Every commit pushed to `main` is deployed automatically. A systemd user timer runs `deploy/auto-deploy.sh` every
-minute. When `origin/main` has a new commit, the script builds the image (with the tests) in its own clone at
-`~/.local/share/tesla-tracker/checkout` and restarts the container. If a build fails, the previous version keeps
-running, and that commit isn't retried until a newer one arrives.
+Everything belongs to a `tesla-tracker` system user and lives in `/srv/tesla-tracker`, not in anyone's home
+folder, so removing a login account doesn't touch it:
+
+| Path | What |
+|---|---|
+| `/srv/tesla-tracker/config/application.properties` | Tesla Client ID and Secret |
+| `/srv/tesla-tracker/data/` | H2 database and the app's key pair (back this up) |
+| `/srv/tesla-tracker/checkout/` | Clone that deploys are built from |
+
+Every commit pushed to `main` is deployed automatically. A systemd timer runs `deploy/auto-deploy.sh` as
+`tesla-tracker` every minute. When `origin/main` has a new commit, it builds the image (with the tests) and
+restarts the container. If a build fails, the previous version keeps running, and that commit isn't retried until a
+newer one arrives.
 
 One-time setup on the server:
 
 ```bash
-deploy/install.sh    # deploy clone, config and data folders, and the timer
+sudo deploy/install.sh /path/to/backup/data   # or without a path to start with no history
 ```
 
-1. Put the Tesla Client ID and Secret in `~/.config/tesla-tracker/application.properties`.
-2. To keep your history and key pair, copy the old `data/` folder into `~/.local/share/tesla-tracker/data/`
-   before the first deploy, and stop the old copy (`.\install-autostart.ps1 -Uninstall` on Windows). Two copies
-   using the same Tesla sign-in would interfere with each other's tokens.
-   If you start without the old data, the app makes a new key pair, so copy the new key into `docs/` and push.
+1. If you pass a backup of the old `data/` folder, it's copied in before the first deploy. Without one, the app
+   makes a new key pair, so copy the new key into `docs/` and push.
+2. Put the Tesla Client ID and Secret in `/srv/tesla-tracker/config/application.properties`
+   (`sudo -u tesla-tracker nano /srv/tesla-tracker/config/application.properties`), then
+   `docker restart tesla-tracker-prod-app-1`.
+3. Stop any other copy (`.\install-autostart.ps1 -Uninstall` on Windows). Two copies using the same Tesla
+   sign-in would interfere with each other's tokens.
 
 Day to day:
 
 ```bash
-journalctl --user -u tesla-tracker-deploy -f                     # deploy log
-systemctl --user start tesla-tracker-deploy                       # check for a new commit now
-~/.local/share/tesla-tracker/checkout/deploy/auto-deploy.sh --force   # rebuild and redeploy the current commit
-docker logs -f tesla-tracker-prod-app-1                           # app log
+journalctl -u tesla-tracker-deploy -f                       # deploy log
+sudo systemctl start tesla-tracker-deploy                   # check for a new commit now
+sudo -u tesla-tracker /srv/tesla-tracker/checkout/deploy/auto-deploy.sh --force   # rebuild and redeploy
+docker logs -f tesla-tracker-prod-app-1                     # app log
 ```
 
-Each deploy also tags the image with its commit (the 3 most recent are kept). To roll back, run
-`docker tag tesla-tracker:<commit> tesla-tracker:prod` and then
-`docker compose -p tesla-tracker-prod -f compose.prod.yaml up -d`.
+To roll back, push a revert to `main`; it deploys like any other commit.
 
 ## Run it on Windows
 

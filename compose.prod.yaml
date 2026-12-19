@@ -2,25 +2,24 @@
 # The dashboard has no login and shows location history, so it only listens on this machine:
 # http://localhost:8081 (the Tesla redirect URI is http://localhost:8081/auth/callback).
 #
-# Needs, outside the repo:
-#   ~/.config/tesla-tracker/application.properties   Tesla client ID and secret (chmod 600)
-#   ~/.local/share/tesla-tracker/data/               H2 database and the app's key pair
+# Everything lives under /srv/tesla-tracker, owned by the tesla-tracker system user (deploy/install.sh),
+# so it doesn't depend on anyone's login account:
+#   /srv/tesla-tracker/config/application.properties   Tesla client ID and secret (mode 600)
+#   /srv/tesla-tracker/data/                           H2 database and the app's key pair
 #
-# deploy/auto-deploy.sh builds and starts this on every new commit to main.
-# By hand:
-#   docker build -t tesla-tracker:prod .
-#   docker compose -p tesla-tracker-prod -f compose.prod.yaml up -d
+# deploy/auto-deploy.sh builds and starts this on every new commit to main. To redeploy by hand:
+#   sudo -u tesla-tracker /srv/tesla-tracker/checkout/deploy/auto-deploy.sh --force
 services:
   app:
     image: tesla-tracker:prod
     restart: unless-stopped
-    # Run as the host user so files in the data folder stay owned by you.
-    user: "${UID:-1000}:${GID:-1000}"
+    # Run as the tesla-tracker user so the files in data/ stay owned by it. auto-deploy.sh sets these.
+    user: "${TESLA_TRACKER_UID:?run deploy/auto-deploy.sh}:${TESLA_TRACKER_GID:?run deploy/auto-deploy.sh}"
     ports:
       - "127.0.0.1:8081:8081"
     volumes:
-      - ${HOME}/.config/tesla-tracker/application.properties:/app/config/application.properties:ro
-      - ${HOME}/.local/share/tesla-tracker/data:/app/data
+      - /srv/tesla-tracker/config/application.properties:/app/config/application.properties:ro
+      - /srv/tesla-tracker/data:/app/data
     environment:
       # Daily miles and the 3 a.m. home guess use local time.
       TZ: America/New_York

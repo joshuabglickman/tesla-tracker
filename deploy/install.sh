@@ -1,39 +1,66 @@
 #!/usr/bin/env bash
-# One-time setup on the Linux server: makes the deploy clone, the config and data folders,
-# and a systemd user timer that runs auto-deploy.sh every minute. Safe to run again.
+# One-time setup on the Linux server. Run with sudo:
+#   sudo deploy/install.sh [path/to/backup/data]
+# Given a backup of the app's data/ folder, it is copied in before the first deploy.
+# Creates the tesla-tracker system user, /srv/tesla-tracker (config, data and the deploy clone),
+# and a systemd timer that runs auto-deploy.sh every minute as that user. Safe to run again.
+# None of it lives in a login account's home folder, so deleting a login user leaves it alone.
 set -euo pipefail
 
+[[ $EUID -eq 0 ]] || { echo "Run with sudo: sudo $0" >&2; exit 1; }
+
 repo_dir=$(cd "$(dirname "$0")/.." && pwd)
-state="$HOME/.local/share/tesla-tracker"
-checkout="$state/checkout"
-config="$HOME/.config/tesla-tracker/application.properties"
-units="$HOME/.config/systemd/user"
+svc=tesla-tracker
+root=/srv/tesla-tracker
 
-mkdir -p "$state/data" "$(dirname "$config")" "$units"
+if ! id "$svc" &>/dev/null; then
+    useradd --system --home-dir "$root" --no-create-home --shell /usr/sbin/nologin "$svc"
+fi
+# Needed to build images and run the container.
+usermod -aG docker "$svc"
 
-if [[ ! -d "$checkout/.git" ]]; then
-    # Clone over HTTPS (the repo is public) so the timer doesn't need your SSH key or agent.
+install -d -o "$svc" -g "$svc" -m 750 "$root" "$root/data" "$root/config"
+
+backup=${1:-}
+if [[ -n "$backup" ]]; then
+    [[ -f "$backup/tesla-tracking.mv.db" ]] || { echo "No tesla-tracking.mv.db in $backup" >&2; exit 1; }
+    if [[ -n "$(ls -A "$root/data")" ]]; then
+        echo "$root/data isn't empty; not overwriting it with $backup" >&2; exit 1
+    fi
+    systemctl stop tesla-tracker-deploy.timer 2>/dev/null || true
+    cp -a "$backup/." "$root/data/"
+    chown -R "$svc:$svc" "$root/data"
+    chmod -R go-rwx "$root/data"
+    echo "Restored data from $backup."
+fi
+
+if [[ ! -d "$root/checkout/.git" ]]; then
+    # Clone over HTTPS (the repo is public), so no SSH key is needed.
     url=$(git -C "$repo_dir" remote get-url origin | sed -E 's#^git@github.com:#https://github.com/#')
-    git clone --quiet "$url" "$checkout"
+    sudo -u "$svc" git clone --quiet "$url" "$root/checkout"
 fi
 
+config="$root/config/application.properties"
 if [[ ! -f "$config" ]]; then
-    cp "$repo_dir/config/application.properties.example" "$config"
-    echo "Created $config. Fill in tesla.client-id and tesla.client-secret."
+    install -o "$svc" -g "$svc" -m 600 "$repo_dir/config/application.properties.example" "$config"
+    echo "Created $config. Fill in tesla.client-id and tesla.client-secret (sudo -u $svc nano $config)."
 fi
-chmod 600 "$config"
 
-cat > "$units/tesla-tracker-deploy.service" <<UNIT
+cat > /etc/systemd/system/tesla-tracker-deploy.service <<UNIT
 [Unit]
 Description=Deploy Tesla Miles from origin/main
 After=network-online.target docker.service
+Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/env bash $checkout/deploy/auto-deploy.sh
+User=$svc
+Group=$svc
+Environment=HOME=$root
+ExecStart=/usr/bin/env bash $root/checkout/deploy/auto-deploy.sh
 UNIT
 
-cat > "$units/tesla-tracker-deploy.timer" <<UNIT
+cat > /etc/systemd/system/tesla-tracker-deploy.timer <<UNIT
 [Unit]
 Description=Check for new Tesla Miles commits every minute
 
@@ -45,9 +72,6 @@ OnUnitActiveSec=1min
 WantedBy=timers.target
 UNIT
 
-# Keep the timer running when you're not signed in.
-loginctl enable-linger "$USER" || echo "Couldn't enable linger; the timer only runs while you're signed in."
-
-systemctl --user daemon-reload
-systemctl --user enable --now tesla-tracker-deploy.timer
-echo "Auto-deploy is on. Logs: journalctl --user -u tesla-tracker-deploy -f"
+systemctl daemon-reload
+systemctl enable --now tesla-tracker-deploy.timer
+echo "Auto-deploy is on. Logs: journalctl -u tesla-tracker-deploy -f"

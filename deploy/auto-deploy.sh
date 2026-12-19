@@ -1,16 +1,21 @@
 #!/usr/bin/env bash
 # Deploys the latest commit on origin/main to production, if it isn't deployed yet.
-# Run every minute by the tesla-tracker-deploy systemd user timer (see deploy/install.sh).
-# Works in its own clone (~/.local/share/tesla-tracker/checkout), never in your working copy.
+# Run every minute as the tesla-tracker user by the tesla-tracker-deploy systemd timer (see deploy/install.sh).
+# Works in its own clone (/srv/tesla-tracker/checkout), never in anyone's working copy.
 #
 # The whole script is in a function so bash has read all of it before `git reset` can rewrite this file.
 main() {
     set -euo pipefail
 
-    local state="$HOME/.local/share/tesla-tracker"
+    local state=/srv/tesla-tracker
     local checkout="$state/checkout"
     local deployed_file="$state/deployed-commit"
     local failed_file="$state/failed-commit"
+
+    # compose.prod.yaml runs the container as whoever runs this script (the tesla-tracker user).
+    export TESLA_TRACKER_UID TESLA_TRACKER_GID
+    TESLA_TRACKER_UID=$(id -u)
+    TESLA_TRACKER_GID=$(id -g)
 
     exec 9>"$state/deploy.lock"
     flock -n 9 || { echo "Another deploy is running."; return 0; }
@@ -28,7 +33,7 @@ main() {
     echo "Deploying $(git -C "$checkout" log -1 --format='%h %s' "$target")"
     git -C "$checkout" reset --quiet --hard "$target"
 
-    if ! docker build -t tesla-tracker:prod -t "tesla-tracker:${target:0:12}" "$checkout"; then
+    if ! docker build -t tesla-tracker:prod "$checkout"; then
         echo "$target" > "$failed_file"
         echo "Build failed for ${target:0:12}; production keeps running the previous version." >&2
         return 1
@@ -38,9 +43,6 @@ main() {
     echo "$target" > "$deployed_file"
     rm -f "$failed_file"
 
-    # Keep the 3 most recent commit-tagged images for rollback.
-    docker images tesla-tracker --format '{{.Tag}}' | grep -Ev '^(prod|<none>)$' | tail -n +4 \
-        | xargs -r -I{} docker rmi "tesla-tracker:{}" >/dev/null || true
     docker image prune -f >/dev/null || true
 
     echo "Deployed ${target:0:12}."
