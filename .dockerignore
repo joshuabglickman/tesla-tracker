@@ -1,0 +1,9 @@
+.git
+.idea
+**/*.iml
+target
+data
+config
+docs
+deploy
+*.ps1

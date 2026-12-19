@@ -1,0 +1,30 @@
+# Production: runs Tesla Miles on this Linux server in Docker.
+# The dashboard has no login and shows location history, so it only listens on this machine:
+# http://localhost:8081 (the Tesla redirect URI is http://localhost:8081/auth/callback).
+#
+# Needs, outside the repo:
+#   ~/.config/tesla-tracker/application.properties   Tesla client ID and secret (chmod 600)
+#   ~/.local/share/tesla-tracker/data/               H2 database and the app's key pair
+#
+# deploy/auto-deploy.sh builds and starts this on every new commit to main.
+# By hand:
+#   docker build -t tesla-tracker:prod .
+#   docker compose -p tesla-tracker-prod -f compose.prod.yaml up -d
+services:
+  app:
+    image: tesla-tracker:prod
+    restart: unless-stopped
+    # Run as the host user so files in the data folder stay owned by you.
+    user: "${UID:-1000}:${GID:-1000}"
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ${HOME}/.config/tesla-tracker/application.properties:/app/config/application.properties:ro
+      - ${HOME}/.local/share/tesla-tracker/data:/app/data
+    environment:
+      # Daily miles and the 3 a.m. home guess use local time.
+      TZ: America/New_York
+      SERVER_PORT: 8081
+      # Listen on all interfaces inside the container; the port mapping above keeps it local.
+      SERVER_ADDRESS: 0.0.0.0
+      TESLA_REDIRECTURI: http://localhost:8081/auth/callback
