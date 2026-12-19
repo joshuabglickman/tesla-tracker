@@ -44,3 +44,4 @@ build/
 # Local secrets
 application.properties
 tesla-key.txt
+/.env

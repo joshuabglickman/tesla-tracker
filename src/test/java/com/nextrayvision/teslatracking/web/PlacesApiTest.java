@@ -57,15 +57,15 @@ class PlacesApiTest {
     @Test
     void editingChangesNameAddressAndRadiusButNotThePosition() {
         SavedPlace marina = new SavedPlace("Marina", null, 39.28078, -76.581492, 150);
-        when(savedPlaces.findById(2L)).thenReturn(Optional.of(marina));
+        when(savedPlaces.findById("2")).thenReturn(Optional.of(marina));
 
-        api.updatePlace(2, new ApiController.NewPlace("Anchorage Marina", "2401 Boston St, Baltimore, MD 21224", 1.0, 1.0, 300.0));
+        api.updatePlace("2", new ApiController.NewPlace("Anchorage Marina", "2401 Boston St, Baltimore, MD 21224", 1.0, 1.0, 300.0));
 
         assertThat(marina.getName()).isEqualTo("Anchorage Marina");
         assertThat(marina.getAddress()).isEqualTo("2401 Boston St, Baltimore, MD 21224");
         assertThat(marina.getRadiusMeters()).isEqualTo(300);
         assertThat(marina.getLatitude()).isEqualTo(39.28078);
-        assertThat(api.updatePlace(2, new ApiController.NewPlace("Marina", null, null, null, 1.0))
+        assertThat(api.updatePlace("2", new ApiController.NewPlace("Marina", null, null, null, 1.0))
                 .getStatusCode().value()).isEqualTo(400);
     }
 }

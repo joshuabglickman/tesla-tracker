@@ -1,2 +1,4 @@
 # Keep the published key byte-for-byte as generated.
 *.pem text eol=lf
+# Shell scripts run on the Linux server.
+*.sh text eol=lf

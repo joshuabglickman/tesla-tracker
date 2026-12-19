@@ -35,8 +35,47 @@ address), and each drive with its start and end places, route and distance. Ever
   from a navigation destination keeps its name.
 - A stop shorter than the 5-minute poll is never seen in Park, so a drive also ends where it comes back into
   one of your named places (e.g. going home for forgotten keys), and the next drive starts there.
-- Data stays on this machine in `data/` (H2 database, plus the app's key pair; in production, `/srv/tesla-tracker/data/`). The location history is
-  sensitive, so the dashboard only listens on localhost.
+- Data stays on this machine: readings, places and the Tesla sign-in in the local MongoDB database
+  `tesla-miles`, and the app's key pair in `data/` (in production, `/srv/tesla-tracker/data/`). The location history is sensitive, so the dashboard only
+  listens on localhost, and MongoDB should too (its default).
+
+## MongoDB
+
+The app keeps its data in MongoDB, in the `tesla-miles` database on `localhost`. MongoDB must be running before
+the app starts. The simplest way is the Docker container defined in `docker-compose.yml`, used only by this app:
+
+1. Choose the port. Copy `.env.example` to `.env` and set `MONGODB_PORT` (27017 if you leave it out). Both Docker
+   and the app read this one file, so they always agree. Pick another port if 27017 is taken, for example by a
+   MongoDB installed directly on this computer.
+2. Create and start the container from the project folder:
+
+   ```powershell
+   docker compose up -d
+   ```
+
+   It restarts whenever Docker Desktop starts, so turn on Docker Desktop's "Start when you sign in". The data
+   is kept in the `tesla-miles-mongo` Docker volume, so `docker compose down` or recreating the container (for
+   example to change the port) keeps it. Only `docker volume rm tesla-miles-mongo` deletes it.
+
+Without Compose, the same container is (with your port in place of 27018):
+
+```powershell
+docker run -d --name tesla-miles-mongodb --restart unless-stopped -p 127.0.0.1:27018:27017 -v tesla-miles-mongo:/data/db mongo:8.0
+```
+
+Then put the same port in `.env` as `MONGODB_PORT=27018`. You can also set `MONGODB_PORT` in
+`config/application.properties` or as an environment variable; an environment variable wins over both. The container
+is only reachable from this computer and has no password, like the dashboard.
+
+On the production server, the app and its own MongoDB run together in Docker instead; see
+[Run it in production](#run-it-in-production-linux-server-docker). There MongoDB isn't published on any port.
+
+A MongoDB installed directly on Windows works too: start its **MongoDB** service and leave `MONGODB_PORT` at 27017.
+
+Earlier versions kept the data in an H2 database file, `data/tesla-tracking.mv.db`. The first time this version
+starts, it copies everything from that file into MongoDB, including the Tesla sign-in, then renames the file to
+`tesla-tracking.mv.db.migrated` and never reads it again. Once you're happy with the result you can delete it.
+Stop the old version first: the import can't read the file while another program has it open.
 
 ## One-time setup
 
@@ -68,6 +107,16 @@ The dashboard walks you through these steps and tracks which ones are done.
 - **Daily CSV**: miles per day
 - **Readings CSV**: every raw reading (odometer, gear, latitude, longitude, speed)
 
+## Backup and restore
+
+The **Backup** section of the dashboard downloads everything recorded (vehicles, every reading, named places and
+looked-up addresses) as one JSON file, which works whatever database is behind it. (MongoDB's own `mongodump` and
+`mongorestore` work too.) **Restore from backup** replaces all of that with a backup file's contents,
+for example to move to a new computer or undo a mistake. The file is checked first, so a wrong or damaged file
+changes nothing. The Tesla sign-in isn't in the backup (it's a secret, and Tesla's refresh tokens are single use),
+so after restoring on a new computer, click **Connect Tesla** again. MongoDB on a single computer can't replace everything
+in one step, so if MongoDB itself fails during a restore, restore the same file again to finish.
+
 ## Run it in production (Linux server, Docker)
 
 Production runs on the Linux server in Docker (`compose.prod.yaml`) at http://localhost:8081. That address is
@@ -79,8 +128,15 @@ folder, so removing a login account doesn't touch it:
 | Path | What |
 |---|---|
 | `/srv/tesla-tracker/config/application.properties` | Tesla Client ID and Secret |
-| `/srv/tesla-tracker/data/` | H2 database and the app's key pair (back this up) |
+| `/srv/tesla-tracker/data/` | The app's key pair (back this up) |
+| `/srv/tesla-tracker/backups/` | Nightly MongoDB backups from `deploy/backup.sh` |
+| Docker volume `tesla-tracker-prod_mongo-data` | The MongoDB database: readings, places, Tesla sign-in |
 | `/srv/tesla-tracker/checkout/` | Clone that deploys are built from |
+
+The app has its own MongoDB container (`mongo` in `compose.prod.yaml`). It isn't published on any port: only the
+app reaches it, as `mongo:27017` on this project's own Docker network, so it can't clash with other apps' MongoDB
+containers on the server. The first start after the switch from H2 imports `data/tesla-tracking.mv.db` into it,
+Tesla sign-in included, and renames the file to `tesla-tracking.mv.db.migrated`.
 
 Every commit pushed to `main` is deployed automatically. A systemd timer runs `deploy/auto-deploy.sh` as
 `tesla-tracker` every minute. When `origin/main` has a new commit, it builds the image (with the tests) and
@@ -108,7 +164,19 @@ journalctl -u tesla-tracker-deploy -f                       # deploy log
 sudo systemctl start tesla-tracker-deploy                   # check for a new commit now
 sudo -u tesla-tracker /srv/tesla-tracker/checkout/deploy/auto-deploy.sh --force   # rebuild and redeploy
 docker logs -f tesla-tracker-prod-app-1                     # app log
+sudo -u tesla-tracker /srv/tesla-tracker/checkout/deploy/backup.sh               # back up MongoDB now
+sudo -u tesla-tracker /srv/tesla-tracker/checkout/deploy/restore.sh <file>       # replace it with a backup
+docker exec -it tesla-tracker-prod-mongo-1 mongosh tesla-miles                   # MongoDB shell
 ```
+
+Nightly backup at 03:30 (`sudo crontab -u tesla-tracker -e`); backups older than 30 days are deleted:
+
+```
+30 3 * * * /srv/tesla-tracker/checkout/deploy/backup.sh >> /srv/tesla-tracker/backups/cron.log 2>&1
+```
+
+They hold the location history and the Tesla sign-in, so copy them off the server somewhere safe, encrypted.
+Removing the `tesla-tracker-prod_mongo-data` volume deletes the database.
 
 To roll back, push a revert to `main`; it deploys like any other commit.
 
@@ -120,6 +188,9 @@ To roll back, push a revert to `main`; it deploys like any other commit.
 ```
 
 To run it by hand instead: `mvn spring-boot:run`, or `java -jar target/tesla-tracking.jar`.
+
+Tests that need MongoDB use `localhost:27017` (or `-Dmongo.test.uri=...`) with a separate `tesla-miles-test`
+database, and are skipped when no MongoDB is running.
 
 ## Settings
 

@@ -34,7 +34,7 @@ public class PlaceService {
      * @param address street address, or null while it is still being looked up
      * @param savedPlaceId set when the name comes from one of your saved places
      */
-    public record PlaceLabel(String name, String address, Long savedPlaceId) {
+    public record PlaceLabel(String name, String address, String savedPlaceId) {
     }
 
     /** Rounds to 4 decimal places (about 10 m) so nearby parking spots share one lookup. */
@@ -65,7 +65,7 @@ public class PlaceService {
             }
 
             @Override
-            public Long savedPlaceAt(double latitude, double longitude) {
+            public String savedPlaceAt(double latitude, double longitude) {
                 return savedPlaceNear(saved, latitude, longitude).map(SavedPlace::getId).orElse(null);
             }
 
@@ -106,7 +106,7 @@ public class PlaceService {
         PlaceLabel label(Double latitude, Double longitude);
 
         /** The id of your place at this position, or null; unlike {@link #label}, never looks up an address. */
-        Long savedPlaceAt(double latitude, double longitude);
+        String savedPlaceAt(double latitude, double longitude);
 
         /**
          * Your place with this name near the position, for when you navigated to it by name but parked

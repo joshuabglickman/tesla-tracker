@@ -1,11 +1,11 @@
 package com.nextrayvision.teslatracking.model;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 
-@Entity
+@Document("vehicles")
 public class Vehicle {
 
     @Id

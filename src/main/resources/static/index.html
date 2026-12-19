@@ -139,6 +139,19 @@
     <ul class="places" id="placesList"></ul>
   </section>
 
+  <section class="card" id="backupCard">
+    <h2>Backup</h2>
+    <div class="muted">Saves your readings, drives, named places and looked-up addresses to one JSON file.
+      Restoring replaces everything recorded here with the file's contents. Your Tesla sign-in isn't included;
+      after restoring on a new computer, connect your Tesla account again.</div>
+    <div class="toolbar" style="margin-top:10px">
+      <a class="button" href="/api/backup">Download backup</a>
+      <button type="button" id="restoreBtn">Restore from backup...</button>
+      <input type="file" id="restoreFile" accept=".json,application/json" hidden>
+    </div>
+    <div id="restoreResult" class="small" style="margin-top:6px"></div>
+  </section>
+
   <section id="footer" hidden>
     <div class="muted" id="permissions" style="margin-bottom:10px"></div>
     <form method="post" action="/auth/unlink" id="unlinkForm">
@@ -474,6 +487,42 @@ $('pollBtn').onclick = async () => {
   $('pollBtn').textContent = 'Checking...';
   try { await fetch('/api/poll', { method: 'POST' }); await load(); }
   finally { $('pollBtn').disabled = false; $('pollBtn').textContent = 'Check now'; }
+};
+$('restoreBtn').onclick = () => { $('restoreFile').value = ''; $('restoreFile').click(); };
+$('restoreFile').onchange = async () => {
+  const file = $('restoreFile').files[0];
+  if (!file) return;
+  const result = $('restoreResult');
+  const text = await file.text();
+  let backup;
+  try { backup = JSON.parse(text); } catch { backup = null; }
+  if (backup?.format !== 'tesla-miles-backup') {
+    result.className = 'small error';
+    result.textContent = `"${file.name}" isn't a Tesla Miles backup.`;
+    return;
+  }
+  const made = backup.createdAt ? new Date(backup.createdAt).toLocaleString() : 'an unknown date';
+  if (!confirm(`Restore the backup from ${made}?\n\nIt has ${backup.readings?.length ?? 0} readings and `
+      + `${backup.places?.length ?? 0} named places. Everything recorded here now will be replaced.`)) return;
+  $('restoreBtn').disabled = true;
+  result.className = 'small muted';
+  result.textContent = 'Restoring...';
+  try {
+    const res = await fetch('/api/backup/restore', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: text
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      result.className = 'small error';
+      result.textContent = body.error || 'Restoring failed.';
+      return;
+    }
+    result.className = 'small done';
+    result.textContent = `Restored ${body.readings} readings, ${body.vehicles} vehicle(s) and ${body.places} named places.`;
+    refresh();
+  } finally {
+    $('restoreBtn').disabled = false;
+  }
 };
 $('unlinkBtn').onclick = () => { $('unlinkConfirm').hidden = false; $('unlinkBtn').hidden = true; };
 $('unlinkCancel').onclick = () => { $('unlinkConfirm').hidden = true; $('unlinkBtn').hidden = false; };

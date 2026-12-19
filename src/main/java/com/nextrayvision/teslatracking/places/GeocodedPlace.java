@@ -1,13 +1,12 @@
 package com.nextrayvision.teslatracking.places;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 
 /** Cached reverse-geocoding result for a coordinate rounded to about 10 m (see {@link PlaceService#key}). */
-@Entity
+@Document("addresses")
 public class GeocodedPlace {
 
     @Id
@@ -16,7 +15,6 @@ public class GeocodedPlace {
     /** Point of interest or building name, e.g. "Stanford Shopping Center". Null for a plain street address. */
     private String name;
 
-    @Column(length = 1000)
     private String address;
 
     private Instant resolvedAt;
@@ -43,4 +41,5 @@ public class GeocodedPlace {
     public String getName() { return name; }
     public String getAddress() { return address; }
     public Instant getResolvedAt() { return resolvedAt; }
+    public Integer getVersion() { return version; }
 }

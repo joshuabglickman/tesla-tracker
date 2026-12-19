@@ -49,7 +49,7 @@ class DriveViewTest {
     void tripBackStartsFromThePlaceTheLastDriveArrivedAt() {
         PlaceLabel marina = new PlaceLabel("Anchorage Marina", "2339 Boston St, Baltimore, MD 21231", null);
         PlaceLabel park = new PlaceLabel("Anchorage Promenade Park", "2339 Boston St, Baltimore, MD 21231", null);
-        PlaceLabel home = new PlaceLabel("Home", "725 Newington Ave, Baltimore, MD 21217", 1L);
+        PlaceLabel home = new PlaceLabel("Home", "725 Newington Ave, Baltimore, MD 21217", "1");
         ApiController.DriveView there = drive(home, 39.313339, -76.630338, marina, 39.28078, -76.581492);
         ApiController.DriveView back = drive(park, 39.28078, -76.581492, home, 39.313339, -76.630338);
 
@@ -61,7 +61,7 @@ class DriveViewTest {
 
     @Test
     void navigatingToYourPlaceByNameUsesItsAddressAnywhereInTheLot() {
-        PlaceLabel yours = new PlaceLabel("Anchorage Marina", "2401 Boston St, Baltimore, MD 21224", 2L);
+        PlaceLabel yours = new PlaceLabel("Anchorage Marina", "2401 Boston St, Baltimore, MD 21224", "2");
         PlaceService.Labeler labeler = new PlaceService.Labeler() {
             @Override
             public PlaceLabel label(Double latitude, Double longitude) {
@@ -69,7 +69,7 @@ class DriveViewTest {
             }
 
             @Override
-            public Long savedPlaceAt(double latitude, double longitude) {
+            public String savedPlaceAt(double latitude, double longitude) {
                 return null;
             }
 
@@ -101,7 +101,7 @@ class DriveViewTest {
         Destination elsewhere = new Destination("Giant", 39.40, -76.60);
         assertThat(arrival(CHARGER, elsewhere, 39.338366, -76.63552)).isEqualTo(CHARGER);
 
-        PlaceLabel mine = new PlaceLabel("Groceries", "Hickory Ave", 7L);
+        PlaceLabel mine = new PlaceLabel("Groceries", "Hickory Ave", "7");
         assertThat(arrival(mine, new Destination("Giant", 39.3386, -76.6355), 39.338366, -76.63552)).isEqualTo(mine);
     }
 }

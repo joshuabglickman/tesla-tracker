@@ -1,22 +1,18 @@
 package com.nextrayvision.teslatracking.model;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Index;
-import jakarta.persistence.Table;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.index.CompoundIndex;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 
 /** One snapshot of a vehicle: odometer, gear, GPS position and navigation destination at a point in time. */
-@Entity
-@Table(indexes = @Index(columnList = "vin, recordedAt"))
+@Document("readings")
+@CompoundIndex(def = "{'vin': 1, 'recordedAt': 1}")
 public class OdometerReading {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private String id;
 
     private String vin;
 
@@ -73,7 +69,7 @@ public class OdometerReading {
         return this;
     }
 
-    public Long getId() { return id; }
+    public String getId() { return id; }
     public String getVin() { return vin; }
     public Instant getRecordedAt() { return recordedAt; }
     public double getOdometerMiles() { return odometerMiles; }

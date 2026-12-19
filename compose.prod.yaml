@@ -5,14 +5,34 @@
 # Everything lives under /srv/tesla-tracker, owned by the tesla-tracker system user (deploy/install.sh),
 # so it doesn't depend on anyone's login account:
 #   /srv/tesla-tracker/config/application.properties   Tesla client ID and secret (mode 600)
-#   /srv/tesla-tracker/data/                           H2 database and the app's key pair
+#   /srv/tesla-tracker/data/                           the app's key pair
+#   Docker volume tesla-tracker-prod_mongo-data         the MongoDB database (deploy/backup.sh backs it up)
 #
 # deploy/auto-deploy.sh builds and starts this on every new commit to main. To redeploy by hand:
 #   sudo -u tesla-tracker /srv/tesla-tracker/checkout/deploy/auto-deploy.sh --force
 services:
+  # This app's own MongoDB. No `ports:` on purpose: only the app reaches it, as mongo:27017 on this project's
+  # own network, so it can't clash with other apps' MongoDB containers (and published ports bypass ufw).
+  mongo:
+    image: mongo:8.0
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 10s
+      timeout: 10s
+      retries: 6
+      start_period: 20s
+
   app:
     image: tesla-tracker:prod
     restart: unless-stopped
+    # On first start it imports data/tesla-tracking.mv.db (the old H2 database) into MongoDB, so MongoDB
+    # has to be up first.
+    depends_on:
+      mongo:
+        condition: service_healthy
     # Run as the tesla-tracker user so the files in data/ stay owned by it. auto-deploy.sh sets these.
     user: "${TESLA_TRACKER_UID:?run deploy/auto-deploy.sh}:${TESLA_TRACKER_GID:?run deploy/auto-deploy.sh}"
     ports:
@@ -27,3 +47,7 @@ services:
       # Listen on all interfaces inside the container; the port mapping above keeps it local.
       SERVER_ADDRESS: 0.0.0.0
       TESLA_REDIRECTURI: http://localhost:8081/auth/callback
+      MONGODB_URI: mongodb://mongo:27017/tesla-miles?serverSelectionTimeoutMS=5000&connectTimeoutMS=5000
+
+volumes:
+  mongo-data:

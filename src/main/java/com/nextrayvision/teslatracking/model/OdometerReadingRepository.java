@@ -1,11 +1,11 @@
 package com.nextrayvision.teslatracking.model;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.mongodb.repository.MongoRepository;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface OdometerReadingRepository extends JpaRepository<OdometerReading, Long> {
+public interface OdometerReadingRepository extends MongoRepository<OdometerReading, String> {
 
     List<OdometerReading> findByVinOrderByRecordedAtAsc(String vin);
 

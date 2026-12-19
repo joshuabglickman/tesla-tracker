@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
  * Records odometer readings without disturbing the car:
@@ -101,6 +102,18 @@ public class PollingService {
             lastError = e.getMessage();
         } finally {
             lastPollAt = now;
+        }
+    }
+
+    /**
+     * Runs work that replaces recorded data, with no poll in progress or starting until it's done,
+     * so a reading isn't saved halfway through. Read pacing starts over afterwards.
+     */
+    public synchronized <T> T whilePaused(Supplier<T> work) {
+        try {
+            return work.get();
+        } finally {
+            pacers.clear();
         }
     }
 

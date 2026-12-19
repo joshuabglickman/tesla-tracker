@@ -1,0 +1,19 @@
+# MongoDB for Tesla Miles on a development PC. The server setup is in deploy/ (see deploy/README.md).
+#   docker compose up -d      create and start it (it then starts whenever Docker does)
+#   docker compose down       stop and remove the container; the data stays in the tesla-miles-mongo volume
+#
+# The port on this computer comes from MONGODB_PORT in .env (copy .env.example), the same setting the app
+# reads, so the two always agree. Without one it's 27017.
+services:
+  mongodb:
+    image: mongo:8.0
+    container_name: tesla-miles-mongodb
+    restart: unless-stopped
+    ports:
+      # Only reachable from this computer: the location history is private and this MongoDB has no password.
+      - "127.0.0.1:${MONGODB_PORT:-27017}:27017"
+    volumes:
+      - tesla-miles-mongo:/data/db
+
+volumes:
+  tesla-miles-mongo:

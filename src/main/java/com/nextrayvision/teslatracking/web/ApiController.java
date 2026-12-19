@@ -280,7 +280,7 @@ public class ApiController {
 
     /** Changes a place's name, address and radius; its position stays where it is. */
     @PutMapping("/places/{id}")
-    public ResponseEntity<?> updatePlace(@PathVariable long id, @RequestBody NewPlace request) {
+    public ResponseEntity<?> updatePlace(@PathVariable String id, @RequestBody NewPlace request) {
         Optional<SavedPlace> existing = savedPlaces.findById(id);
         if (existing.isEmpty()) {
             return ResponseEntity.notFound().build();
@@ -315,7 +315,7 @@ public class ApiController {
     }
 
     @DeleteMapping("/places/{id}")
-    public ResponseEntity<Void> deletePlace(@PathVariable long id) {
+    public ResponseEntity<Void> deletePlace(@PathVariable String id) {
         savedPlaces.deleteById(id);
         return ResponseEntity.noContent().build();
     }

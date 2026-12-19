@@ -1,13 +1,12 @@
 package com.nextrayvision.teslatracking.model;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
 
 /** The single linked Tesla account (always id 1). */
-@Entity
+@Document("account")
 public class TeslaAccount {
 
     public static final long ID = 1L;
@@ -15,10 +14,8 @@ public class TeslaAccount {
     @Id
     private Long id = ID;
 
-    @Column(length = 8192)
     private String accessToken;
 
-    @Column(length = 8192)
     private String refreshToken;
 
     private Instant expiresAt;
