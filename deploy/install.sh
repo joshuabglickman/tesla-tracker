@@ -3,7 +3,8 @@
 #   sudo deploy/install.sh [folder]
 # Given a folder holding the app's key pair (com.tesla.3p.public-key.pem and private-key.pem), and optionally an
 # old H2 database (tesla-tracking.mv.db, imported into MongoDB on first start), those files are copied in before
-# the first deploy, so prod keeps the key Tesla already knows.
+# the first deploy, so prod keeps the key Tesla already knows. An application.properties in the folder (Tesla
+# client ID and secret) becomes the config, unless one is already installed.
 # Creates the tesla-tracker system user, /srv/tesla-tracker (config, data and the deploy clone),
 # and a systemd timer that runs auto-deploy.sh every minute as that user. Safe to run again.
 # None of it lives in a login account's home folder, so deleting a login user leaves it alone.
@@ -64,10 +65,15 @@ if [[ ! -d "$root/checkout/.git" ]]; then
 fi
 
 config="$root/config/application.properties"
-if [[ ! -f "$config" ]]; then
+if [[ ! -f "$config" && -n "$src" && -f "$src/application.properties" ]]; then
+    install -o "$svc" -g "$svc" -m 600 "$src/application.properties" "$config"
+    echo "Installed $config from $src."
+elif [[ ! -f "$config" ]]; then
     install -o "$svc" -g "$svc" -m 600 "$repo_dir/config/application.properties.example" "$config"
     echo "Created $config. Fill in tesla.client-id and tesla.client-secret (sudo -u $svc nano $config)."
 fi
+chown "$svc:$svc" "$config"
+chmod 600 "$config"
 
 cat > /etc/systemd/system/tesla-tracker-deploy.service <<UNIT
 [Unit]
