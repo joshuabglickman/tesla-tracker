@@ -146,11 +146,14 @@ newer one arrives.
 One-time setup on the server:
 
 ```bash
-sudo deploy/install.sh /path/to/backup/data   # or without a path to start with no history
+sudo deploy/install.sh /path/to/old/data   # or with no path to start with a new key pair
 ```
 
-1. If you pass a backup of the old `data/` folder, it's copied in before the first deploy. Without one, the app
-   makes a new key pair, so copy the new key into `docs/` and push.
+1. Pass a folder holding the old key pair (`com.tesla.3p.public-key.pem` and `private-key.pem`) so prod keeps the
+   key Tesla already knows. If the folder also has an old H2 database (`tesla-tracking.mv.db`), it's copied too and
+   imported into MongoDB on first start. Otherwise restore your data afterwards with **Restore from backup** on the
+   dashboard. Without the old key pair, the app makes a new one, so copy the new public key into `docs/`, push, and
+   click **Register** again.
 2. Put the Tesla Client ID and Secret in `/srv/tesla-tracker/config/application.properties`
    (`sudo -u tesla-tracker nano /srv/tesla-tracker/config/application.properties`), then
    `docker restart tesla-tracker-prod-app-1`.

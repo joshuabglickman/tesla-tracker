@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # One-time setup on the Linux server. Run with sudo:
-#   sudo deploy/install.sh [path/to/backup/data]
-# Given a backup of the app's data/ folder, it is copied in before the first deploy.
+#   sudo deploy/install.sh [folder]
+# Given a folder holding the app's key pair (com.tesla.3p.public-key.pem and private-key.pem), and optionally an
+# old H2 database (tesla-tracking.mv.db, imported into MongoDB on first start), those files are copied in before
+# the first deploy, so prod keeps the key Tesla already knows.
 # Creates the tesla-tracker system user, /srv/tesla-tracker (config, data and the deploy clone),
 # and a systemd timer that runs auto-deploy.sh every minute as that user. Safe to run again.
 # None of it lives in a login account's home folder, so deleting a login user leaves it alone.
@@ -21,17 +23,38 @@ usermod -aG docker "$svc"
 
 install -d -o "$svc" -g "$svc" -m 750 "$root" "$root/data" "$root/config"
 
-backup=${1:-}
-if [[ -n "$backup" ]]; then
-    [[ -f "$backup/tesla-tracking.mv.db" ]] || { echo "No tesla-tracking.mv.db in $backup" >&2; exit 1; }
-    if [[ -n "$(ls -A "$root/data")" ]]; then
-        echo "$root/data isn't empty; not overwriting it with $backup" >&2; exit 1
+src=${1:-}
+if [[ -n "$src" ]]; then
+    pub=com.tesla.3p.public-key.pem
+    priv=private-key.pem
+    db=tesla-tracking.mv.db
+    files=()
+    if [[ -f "$src/$pub" && -f "$src/$priv" ]]; then
+        files+=("$pub" "$priv")
+    elif [[ -f "$src/$pub" || -f "$src/$priv" ]]; then
+        echo "$src has only half of the key pair; it needs both $pub and $priv." >&2; exit 1
     fi
+    [[ -f "$src/$db" ]] && files+=("$db")
+    (( ${#files[@]} )) || { echo "$src has neither the key pair ($pub, $priv) nor $db." >&2; exit 1; }
+
+    for f in "${files[@]}"; do
+        if [[ -e "$root/data/$f" ]]; then
+            echo "$root/data/$f already exists; not overwriting it. Remove it first if you mean to replace it." >&2
+            exit 1
+        fi
+    done
+
+    published="$repo_dir/docs/.well-known/appspecific/$pub"
+    if [[ -f "$src/$pub" && -f "$published" ]] && ! cmp -s <(tr -d '\r' < "$src/$pub") <(tr -d '\r' < "$published"); then
+        echo "Warning: $src/$pub doesn't match the key published in docs/. Tesla will reject the app until" >&2
+        echo "         you copy it into docs/.well-known/appspecific/, push, and click Register again." >&2
+    fi
+
     systemctl stop tesla-tracker-deploy.timer 2>/dev/null || true
-    cp -a "$backup/." "$root/data/"
-    chown -R "$svc:$svc" "$root/data"
-    chmod -R go-rwx "$root/data"
-    echo "Restored data from $backup."
+    for f in "${files[@]}"; do
+        install -o "$svc" -g "$svc" -m 600 "$src/$f" "$root/data/$f"
+    done
+    echo "Copied ${files[*]} from $src."
 fi
 
 if [[ ! -d "$root/checkout/.git" ]]; then
