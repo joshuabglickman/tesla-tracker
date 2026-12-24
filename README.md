@@ -36,7 +36,7 @@ address), and each drive with its start and end places, route and distance. Ever
 - A stop shorter than the 5-minute poll is never seen in Park, so a drive also ends where it comes back into
   one of your named places (e.g. going home for forgotten keys), and the next drive starts there.
 - Data stays on this machine: readings, places and the Tesla sign-in in the local MongoDB database
-  `tesla-miles`, and the app's key pair in `data/` (in production, `/srv/tesla-tracker/data/`). The location history is sensitive, so the dashboard only
+  `tesla-miles`, and the app's key pair in `data/` (in production, `/srv/deploy/tesla-tracker/data/`). The location history is sensitive, so the dashboard only
   listens on localhost, and MongoDB should too (its default).
 
 ## MongoDB
@@ -122,16 +122,16 @@ in one step, so if MongoDB itself fails during a restore, restore the same file 
 Production runs on the Linux server in Docker (`compose.prod.yaml`) at http://localhost:8081. That address is
 only reachable from the server itself, because the dashboard has no login.
 
-Everything belongs to a `tesla-tracker` system user and lives in `/srv/tesla-tracker`, not in anyone's home
+Everything belongs to the shared `deploy` system user and lives in `/srv/deploy/tesla-tracker`, not in anyone's home
 folder, so removing a login account doesn't touch it:
 
 | Path | What |
 |---|---|
-| `/srv/tesla-tracker/config/application.properties` | Tesla Client ID and Secret |
-| `/srv/tesla-tracker/data/` | The app's key pair (back this up) |
-| `/srv/tesla-tracker/backups/` | Nightly MongoDB backups from `deploy/backup.sh` |
+| `/srv/deploy/tesla-tracker/config/application.properties` | Tesla Client ID and Secret |
+| `/srv/deploy/tesla-tracker/data/` | The app's key pair (back this up) |
+| `/srv/deploy/tesla-tracker/backups/` | MongoDB backups from `deploy/backup.sh` |
 | Docker volume `tesla-tracker-prod_mongo-data` | The MongoDB database: readings, places, Tesla sign-in |
-| `/srv/tesla-tracker/checkout/` | Clone that deploys are built from |
+| `/srv/deploy/tesla-tracker/checkout/` | Clone that deploys are built from |
 
 The app has its own MongoDB container (`mongo` in `compose.prod.yaml`). It isn't published on any port: only the
 app reaches it, as `mongo:27017` on this project's own Docker network, so it can't clash with other apps' MongoDB
@@ -154,8 +154,8 @@ sudo deploy/install.sh /path/to/old/data   # or with no path to start with a new
    imported into MongoDB on first start. Otherwise restore your data afterwards with **Restore from backup** on the
    dashboard. Without the old key pair, the app makes a new one, so copy the new public key into `docs/`, push, and
    click **Register** again.
-2. Put the Tesla Client ID and Secret in `/srv/tesla-tracker/config/application.properties`
-   (`sudo -u tesla-tracker nano /srv/tesla-tracker/config/application.properties`), then
+2. Put the Tesla Client ID and Secret in `/srv/deploy/tesla-tracker/config/application.properties`
+   (`sudo -u deploy nano /srv/deploy/tesla-tracker/config/application.properties`), then
    `docker restart tesla-tracker-prod-app-1`.
 3. Stop any other copy (`.\install-autostart.ps1 -Uninstall` on Windows). Two copies using the same Tesla
    sign-in would interfere with each other's tokens.
@@ -165,18 +165,15 @@ Day to day:
 ```bash
 journalctl -u tesla-tracker-deploy -f                       # deploy log
 sudo systemctl start tesla-tracker-deploy                   # check for a new commit now
-sudo -u tesla-tracker /srv/tesla-tracker/checkout/deploy/auto-deploy.sh --force   # rebuild and redeploy
+sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/auto-deploy.sh --force   # rebuild and redeploy
 docker logs -f tesla-tracker-prod-app-1                     # app log
-sudo -u tesla-tracker /srv/tesla-tracker/checkout/deploy/backup.sh               # back up MongoDB now
-sudo -u tesla-tracker /srv/tesla-tracker/checkout/deploy/restore.sh <file>       # replace it with a backup
+sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/backup.sh               # back up MongoDB now
+sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/restore.sh <file>       # replace it with a backup
 docker exec -it tesla-tracker-prod-mongo-1 mongosh tesla-miles                   # MongoDB shell
 ```
 
-Nightly backup at 03:30 (`sudo crontab -u tesla-tracker -e`); backups older than 30 days are deleted:
-
-```
-30 3 * * * /srv/tesla-tracker/checkout/deploy/backup.sh >> /srv/tesla-tracker/backups/cron.log 2>&1
-```
+Production's database is included in the nightly backups of the shared MongoDB (`deploy/mongo/backup.sh` in the
+zen-coffee repo), kept 30 days on both servers.
 
 They hold the location history and the Tesla sign-in, so copy them off the server somewhere safe, encrypted.
 Removing the `tesla-tracker-prod_mongo-data` volume deletes the database.

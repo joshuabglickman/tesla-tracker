@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 # Deploys the latest commit on origin/main to production, if it isn't deployed yet.
-# Run every minute as the tesla-tracker user by the tesla-tracker-deploy systemd timer (see deploy/install.sh).
-# Works in its own clone (/srv/tesla-tracker/checkout), never in anyone's working copy.
+# Run every minute as the shared `deploy` system user by the tesla-tracker-deploy systemd timer (see deploy/install.sh).
+# Works in its own clone (/srv/deploy/tesla-tracker/checkout), never in anyone's working copy.
 #
 # The whole script is in a function so bash has read all of it before `git reset` can rewrite this file.
 main() {
     set -euo pipefail
 
-    local state=/srv/tesla-tracker
+    # The folder holding this clone: /srv/deploy/tesla-tracker (or /srv/tesla-tracker before install.sh moves it).
+    local state
+    state=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+    export TESLA_TRACKER_HOME=$state
     local checkout="$state/checkout"
     local deployed_file="$state/deployed-commit"
     local failed_file="$state/failed-commit"
 
-    # compose.prod.yaml runs the container as whoever runs this script (the tesla-tracker user).
+    # compose.prod.yaml runs the container as whoever runs this script (the deploy user).
     export TESLA_TRACKER_UID TESLA_TRACKER_GID
     TESLA_TRACKER_UID=$(id -u)
     TESLA_TRACKER_GID=$(id -g)

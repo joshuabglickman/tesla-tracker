@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
-# Backs up production's MongoDB to /srv/tesla-tracker/backups, deleting this script's own backups once they are
-# older than KEEP_DAYS (default 30). Run as the tesla-tracker user:
-#   sudo -u tesla-tracker /srv/tesla-tracker/checkout/deploy/backup.sh
+# Backs up production's MongoDB to /srv/deploy/tesla-tracker/backups, deleting this script's own backups once they
+# are older than KEEP_DAYS (default 30). Only for the app's own MongoDB container; the
+# shared replica set has its own nightly backups. Run as the deploy user:
+#   sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/backup.sh
 # Restore one with deploy/restore.sh.
 set -euo pipefail
 umask 077
-dir=/srv/tesla-tracker/backups
+if docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' tesla-tracker-prod-app-1 2>/dev/null | grep -q '^MONGODB_URI=.*replicaSet='; then
+    echo "The app now uses the shared replica set. Use deploy/mongo/backup.sh in the zen-coffee repo instead." >&2
+    exit 1
+fi
+dir=/srv/deploy/tesla-tracker/backups
 mkdir -p "$dir"
 
 out="$dir/tesla-miles-$(date -u +%Y%m%dT%H%M%SZ).archive.gz"
