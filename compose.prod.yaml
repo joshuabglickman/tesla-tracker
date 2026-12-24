@@ -28,6 +28,12 @@ services:
   app:
     image: tesla-tracker:prod
     restart: unless-stopped
+    # The app may only run on one server at a time (Tesla's sign-in token is single use), so it waits here until
+    # deploy/standby/tesla/tesla.sh in the zen-coffee repo (cron, every minute) allows it. /gate is emptied whenever the
+    # container restarts, so neither a reboot nor a deploy can start it by itself.
+    entrypoint: ["sh", "-c", "trap 'exit 0' TERM; echo 'Waiting for permission to run on this server'; until [ -f /gate/go ]; do sleep 1; done; trap - TERM; exec java -jar app.jar"]
+    tmpfs:
+      - /gate
     # On first start it imports data/tesla-tracking.mv.db (the old H2 database) into MongoDB, so MongoDB
     # has to be up first.
     depends_on:
@@ -41,7 +47,7 @@ services:
       - ${TESLA_TRACKER_HOME:-/srv/tesla-tracker}/config/application.properties:/app/config/application.properties:ro
       - ${TESLA_TRACKER_HOME:-/srv/tesla-tracker}/data:/app/data
     env_file:
-      # The MongoDB container above, unless the private file sets MONGODB_URI (the shared replica set).
+      # The MongoDB container above, unless the private file sets MONGODB_URI (the standby server has its own).
       - path: deploy/mongo.default.env
         required: true
       - path: ${TESLA_TRACKER_HOME:-/srv/tesla-tracker}/config/prod.env

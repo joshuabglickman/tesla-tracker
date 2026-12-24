@@ -140,9 +140,9 @@ UNIT
 systemctl daemon-reload
 if [[ -n "$moving" ]]; then
     (cd / && sudo -u "$svc" env HOME="$root" bash "$root/checkout/deploy/auto-deploy.sh" --force)
-    for i in $(seq 45); do
+    for i in $(seq 75); do
         curl -fs -o /dev/null -m 3 http://127.0.0.1:8081/ && break
-        (( i < 45 )) || { echo "The app isn't answering on port 8081." >&2; exit 1; }
+        (( i < 75 )) || { echo "The app isn't answering on port 8081." >&2; exit 1; }
         sleep 2
     done
     echo "Running from $root. The old folder $old is no longer used; delete it once you're happy."
