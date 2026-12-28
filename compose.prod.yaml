@@ -15,7 +15,7 @@ services:
   # own network, so it can't clash with other apps' MongoDB containers (and published ports bypass ufw).
   mongo:
     image: mongo:8.0
-    restart: unless-stopped
+    restart: always
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -27,7 +27,7 @@ services:
 
   app:
     image: tesla-tracker:prod
-    restart: unless-stopped
+    restart: always
     # The app may only run on one server at a time (Tesla's sign-in token is single use), so it waits here until
     # deploy/standby/tesla/tesla.sh in the zen-coffee repo (cron, every minute) allows it. /gate is emptied whenever the
     # container restarts, so neither a reboot nor a deploy can start it by itself.
