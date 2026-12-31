@@ -1,6 +1,6 @@
 package com.nextrayvision.teslatracking.tesla;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
@@ -47,7 +47,7 @@ public class TeslaApiClient {
 
     /** Tesla accounts live in one region; ask which so later calls go to the right host. */
     public String regionBaseUrl() {
-        return get("/api/1/users/region").path("response").path("fleet_api_base_url").asText(null);
+        return get("/api/1/users/region").path("response").path("fleet_api_base_url").asString(null);
     }
 
     private JsonNode get(String path) {

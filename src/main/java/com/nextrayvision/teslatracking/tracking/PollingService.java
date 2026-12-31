@@ -1,6 +1,6 @@
 package com.nextrayvision.teslatracking.tracking;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.nextrayvision.teslatracking.model.OdometerReading;
 import com.nextrayvision.teslatracking.model.OdometerReadingRepository;
 import com.nextrayvision.teslatracking.model.Vehicle;
@@ -75,7 +75,7 @@ public class PollingService {
         Instant now = Instant.now();
         try {
             for (JsonNode node : api.listVehicles()) {
-                String vin = node.path("vin").asText();
+                String vin = node.path("vin").asString("");
                 Vehicle vehicle = vehicles.findById(vin).orElseGet(() -> new Vehicle(vin));
                 String previousState = vehicle.getState();
                 vehicle.setDisplayName(text(node, "display_name"));
@@ -166,7 +166,7 @@ public class PollingService {
 
     private static String text(JsonNode node, String field) {
         JsonNode value = node.path(field);
-        return value.isTextual() ? value.asText() : null;
+        return value.isString() ? value.asString("") : null;
     }
 
     private static Double number(JsonNode node, String field) {

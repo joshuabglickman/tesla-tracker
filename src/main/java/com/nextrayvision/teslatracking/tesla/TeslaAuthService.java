@@ -1,7 +1,7 @@
 package com.nextrayvision.teslatracking.tesla;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.nextrayvision.teslatracking.model.TeslaAccount;
 import com.nextrayvision.teslatracking.model.TeslaAccountRepository;
 import org.springframework.http.MediaType;
@@ -97,9 +97,9 @@ public class TeslaAuthService {
             JsonNode scp = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(parts[1])).path("scp");
             List<String> scopes = new ArrayList<>();
             if (scp.isArray()) {
-                scp.forEach(s -> scopes.add(s.asText()));
-            } else if (scp.isTextual()) {
-                scopes.addAll(List.of(scp.asText().split(" ")));
+                scp.forEach(s -> scopes.add(s.asString("")));
+            } else if (scp.isString()) {
+                scopes.addAll(List.of(scp.asString("").split(" ")));
             }
             return scopes;
         } catch (Exception e) {
@@ -129,7 +129,7 @@ public class TeslaAuthService {
         form.add("client_secret", props.clientSecret());
         form.add("scope", "openid vehicle_device_data");
         form.add("audience", props.fleetApiBaseUrl());
-        String partnerToken = tokenRequest(form).path("access_token").asText();
+        String partnerToken = tokenRequest(form).path("access_token").asString("");
 
         return http.post()
                 .uri(props.fleetApiBaseUrl() + "/api/1/partner_accounts")
@@ -150,9 +150,9 @@ public class TeslaAuthService {
     }
 
     private void store(TeslaAccount account, JsonNode token) {
-        account.setAccessToken(token.path("access_token").asText());
+        account.setAccessToken(token.path("access_token").asString(""));
         if (token.hasNonNull("refresh_token")) {
-            account.setRefreshToken(token.path("refresh_token").asText());
+            account.setRefreshToken(token.path("refresh_token").asString(""));
         }
         account.setExpiresAt(Instant.now().plusSeconds(token.path("expires_in").asLong(3600)));
         accounts.save(account);

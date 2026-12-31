@@ -1,7 +1,7 @@
 package com.nextrayvision.teslatracking.places;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,7 +59,7 @@ class GeocodingServiceTest {
 
         assertThat(GeocodingService.isMinorFeature(charger)).isTrue();
         JsonNode giant = GeocodingService.nearestBusiness(overpass, 39.338366, -76.63552).orElseThrow();
-        assertThat(giant.path("tags").path("name").asText()).isEqualTo("Giant");
+        assertThat(giant.path("tags").path("name").asString("")).isEqualTo("Giant");
         assertThat(GeocodingService.formatAddress(charger, giant.path("tags")))
                 .isEqualTo("1020 W 41st St, Baltimore, MD 21211");
         // Without a street of its own, a business takes the parked spot's address.

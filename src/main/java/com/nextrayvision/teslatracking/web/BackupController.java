@@ -1,7 +1,7 @@
 package com.nextrayvision.teslatracking.web;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import com.nextrayvision.teslatracking.backup.BackupService;
 import com.nextrayvision.teslatracking.backup.BackupService.Backup;
 import org.springframework.http.HttpHeaders;
@@ -43,7 +43,7 @@ public class BackupController {
         Backup backup;
         try {
             backup = json.readValue(body, Backup.class);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return ResponseEntity.badRequest().body(Map.of("error", "That file isn't a Tesla Miles backup (it isn't valid JSON)."));
         }
         try {

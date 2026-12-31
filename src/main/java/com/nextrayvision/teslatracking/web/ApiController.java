@@ -1,6 +1,6 @@
 package com.nextrayvision.teslatracking.web;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.nextrayvision.teslatracking.model.OdometerReading;
 import com.nextrayvision.teslatracking.model.OdometerReadingRepository;
 import com.nextrayvision.teslatracking.model.Vehicle;

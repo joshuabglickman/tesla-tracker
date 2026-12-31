@@ -28,6 +28,6 @@ public final class MongoTestSupport {
     }
 
     public static void register(DynamicPropertyRegistry registry) {
-        registry.add("spring.data.mongodb.uri", () -> SERVER + "/" + DATABASE);
+        registry.add("spring.mongodb.uri", () -> SERVER + "/" + DATABASE);
     }
 }

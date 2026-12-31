@@ -1,6 +1,6 @@
 package com.nextrayvision.teslatracking.places;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.nextrayvision.teslatracking.model.OdometerReading;
 import com.nextrayvision.teslatracking.model.OdometerReadingRepository;
 import com.nextrayvision.teslatracking.model.Vehicle;
@@ -134,7 +134,7 @@ public class GeocodingService {
             return Optional.empty();
         }
         JsonNode first = results.get(0);
-        return Optional.of(new double[]{first.path("lat").asDouble(), first.path("lon").asDouble()});
+        return Optional.of(new double[]{first.path("lat").asDouble(0), first.path("lon").asDouble(0)});
     }
 
     /** Queues every parked position with no up-to-date address, e.g. after an outage or on first start. */
@@ -184,7 +184,7 @@ public class GeocodingService {
                 Optional<JsonNode> business = nearbyBusiness(latitude, longitude);
                 if (business.isPresent()) {
                     JsonNode tags = business.get().path("tags");
-                    return new GeocodedPlace(key, tags.path("name").asText(), formatAddress(result, tags), Instant.now(), VERSION);
+                    return new GeocodedPlace(key, tags.path("name").asString(""), formatAddress(result, tags), Instant.now(), VERSION);
                 }
             } catch (RestClientException e) {
                 // Overpass is often busy. Show Nominatim's answer for now, but save it as out of date
@@ -212,13 +212,13 @@ public class GeocodingService {
     }
 
     static boolean isMinorFeature(JsonNode result) {
-        return MINOR_TYPES.contains(result.path("type").asText(""));
+        return MINOR_TYPES.contains(result.path("type").asString(""));
     }
 
     static Optional<JsonNode> nearestBusiness(JsonNode overpass, double latitude, double longitude) {
         return StreamSupport.stream(overpass.path("elements").spliterator(), false)
-                .filter(e -> !e.path("tags").path("name").asText("").isBlank())
-                .filter(e -> !MINOR_TYPES.contains(e.path("tags").path("amenity").asText("")))
+                .filter(e -> !e.path("tags").path("name").asString("").isBlank())
+                .filter(e -> !MINOR_TYPES.contains(e.path("tags").path("amenity").asString("")))
                 .filter(e -> position(e) != null)
                 .min(Comparator.comparingDouble(e -> {
                     double[] p = position(e);
@@ -233,40 +233,40 @@ public class GeocodingService {
     }
 
     static String placeName(JsonNode result) {
-        String name = result.path("name").asText("").trim();
-        String road = result.path("address").path("road").asText("");
+        String name = result.path("name").asString("").trim();
+        String road = result.path("address").path("road").asString("");
         return name.isEmpty() || name.equals(road) ? null : name;
     }
 
     /** "123 Main St, Palo Alto, CA 94301" for US addresses, falling back to Nominatim's full display name. */
     static String formatAddress(JsonNode result) {
         JsonNode a = result.path("address");
-        return formatAddress(result, a.path("house_number").asText(""), a.path("road").asText(""));
+        return formatAddress(result, a.path("house_number").asString(""), a.path("road").asString(""));
     }
 
     /** Uses a business's own street address when it has one, with the town and state from Nominatim. */
     static String formatAddress(JsonNode result, JsonNode businessTags) {
-        String street = businessTags.path("addr:street").asText("");
+        String street = businessTags.path("addr:street").asString("");
         if (street.isBlank()) {
             return formatAddress(result);
         }
-        return formatAddress(result, businessTags.path("addr:housenumber").asText(""), street);
+        return formatAddress(result, businessTags.path("addr:housenumber").asString(""), street);
     }
 
     private static String formatAddress(JsonNode result, String houseNumber, String road) {
         JsonNode a = result.path("address");
-        boolean us = "us".equalsIgnoreCase(a.path("country_code").asText(""));
+        boolean us = "us".equalsIgnoreCase(a.path("country_code").asString(""));
         String street = join(" ", houseNumber, us ? UsAddress.street(road) : road);
         String locality = first(a, "city", "town", "village", "hamlet", "suburb", "county");
-        String state = a.path("state").asText("");
-        String region = join(" ", us ? UsAddress.state(state) : state, a.path("postcode").asText(""));
+        String state = a.path("state").asString("");
+        String region = join(" ", us ? UsAddress.state(state) : state, a.path("postcode").asString(""));
         String formatted = join(", ", street, locality, region);
-        return formatted.isEmpty() ? result.path("display_name").asText(null) : formatted;
+        return formatted.isEmpty() ? result.path("display_name").asString(null) : formatted;
     }
 
     private static String first(JsonNode node, String... fields) {
         for (String field : fields) {
-            String value = node.path(field).asText("");
+            String value = node.path(field).asString("");
             if (!value.isBlank()) {
                 return value;
             }
