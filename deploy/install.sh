@@ -24,7 +24,7 @@ unit=/etc/systemd/system/tesla-tracker-deploy.service
 if ! id "$svc" &>/dev/null; then
     useradd --system --home-dir "$base" --no-create-home --shell /usr/sbin/nologin "$svc"
 fi
-# Needed to build images and run the container.
+# Needed to run the container.
 usermod -aG docker "$svc"
 
 install -d -o "$svc" -g "$svc" -m 750 "$base" "$root" "$root/data" "$root/config"
