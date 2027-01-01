@@ -21,9 +21,6 @@ main() {
     TESLA_TRACKER_UID=$(id -u)
     TESLA_TRACKER_GID=$(id -g)
 
-    # The sign-in to ghcr.io that all apps share. This app's image is public, so it would also work without.
-    export DOCKER_CONFIG=/srv/deploy/.docker
-
     exec 9>"$state/deploy.lock"
     flock -n 9 || { echo "Another deploy is running."; return 0; }
 
