@@ -6,7 +6,7 @@
 # server deploys as (deploy/install.sh), so it doesn't depend on anyone's login account:
 #   /srv/deploy/tesla-tracker/config/application.properties   Tesla client ID and secret (mode 600)
 #   /srv/deploy/tesla-tracker/data/                           the app's key pair
-#   Docker volume tesla-tracker-prod_mongo-data         the MongoDB database (deploy/backup.sh backs it up)
+#   Docker volume tesla-tracker-prod_mongo-data         the MongoDB database (backed up by the ops repo)
 #
 # deploy/auto-deploy.sh builds and starts this on every new commit to main. To redeploy by hand:
 #   sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/auto-deploy.sh --force
