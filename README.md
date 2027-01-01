@@ -129,7 +129,7 @@ folder, so removing a login account doesn't touch it:
 |---|---|
 | `/srv/deploy/tesla-tracker/config/application.properties` | Tesla Client ID and Secret |
 | `/srv/deploy/tesla-tracker/data/` | The app's key pair (back this up) |
-| `/srv/deploy/tesla-tracker/backups/` | MongoDB backups from `deploy/backup.sh` |
+| `/srv/deploy/tesla-tracker/backups/` | Old MongoDB backups, from before they moved to the ops repo |
 | Docker volume `tesla-tracker-prod_mongo-data` | The MongoDB database: readings, places, Tesla sign-in |
 | `/srv/deploy/tesla-tracker/checkout/` | Clone that deploys are built from |
 
@@ -167,13 +167,11 @@ journalctl -u tesla-tracker-deploy -f                       # deploy log
 sudo systemctl start tesla-tracker-deploy                   # check for a new commit now
 sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/auto-deploy.sh --force   # rebuild and redeploy
 docker logs -f tesla-tracker-prod-app-1                     # app log
-sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/backup.sh               # back up MongoDB now
-sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/restore.sh <file>       # replace it with a backup
 docker exec -it tesla-tracker-prod-mongo-1 mongosh tesla-miles                   # MongoDB shell
 ```
 
-Production's database is included in the nightly backups of the shared MongoDB (`deploy/mongo/backup.sh` in the
-zen-coffee repo), kept 30 days on both servers.
+Production's database is included in the nightly backups of the shared MongoDB (`backup` in the
+ops repo), kept 30 days on both servers. To back up now or restore one, see the README there.
 
 They hold the location history and the Tesla sign-in, so copy them off the server somewhere safe, encrypted.
 Removing the `tesla-tracker-prod_mongo-data` volume deletes the database.
