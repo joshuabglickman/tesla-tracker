@@ -131,7 +131,7 @@ folder, so removing a login account doesn't touch it:
 | `/srv/deploy/tesla-tracker/data/` | The app's key pair (back this up) |
 | `/srv/deploy/tesla-tracker/backups/` | Old MongoDB backups, from before they moved to the ops repo |
 | Docker volume `tesla-tracker-prod_mongo-data` | The MongoDB database: readings, places, Tesla sign-in |
-| `/srv/deploy/tesla-tracker/checkout/` | Clone that deploys are built from |
+| `/srv/deploy/tesla-tracker/checkout/` | Clone that deploys run from |
 
 The app has its own MongoDB container (`mongo` in `compose.prod.yaml`). It isn't published on any port: only the
 app reaches it, as `mongo:27017` on this project's own Docker network, so it can't clash with other apps' MongoDB
@@ -139,9 +139,13 @@ containers on the server. The first start after the switch from H2 imports `data
 Tesla sign-in included, and renames the file to `tesla-tracking.mv.db.migrated`.
 
 Every commit pushed to `main` is deployed automatically. A systemd timer runs `deploy/auto-deploy.sh` as
-`tesla-tracker` every minute. When `origin/main` has a new commit, it builds the image (with the tests) and
-restarts the container. If a build fails, the previous version keeps running, and that commit isn't retried until a
-newer one arrives.
+`tesla-tracker` every minute. When `origin/main` has a new commit, it waits for that commit's image and
+restarts the container with it. If the build fails, the previous version keeps running.
+
+GitHub Actions builds the image (with the tests) once per commit on `main` (`.github/workflows/images.yml`) and keeps
+it on `ghcr.io`, public like this repo. Both servers, Baltimore and Bangor, run that one (`deploy/images.sh`) instead of building
+their own. The image holds only the app; the keys, settings and data stay on the servers. If GitHub can't build, build on each server instead:
+`docker build -t tesla-tracker:prod .`, then start it. The next image from GitHub replaces it.
 
 One-time setup on the server:
 
@@ -165,7 +169,7 @@ Day to day:
 ```bash
 journalctl -u tesla-tracker-deploy -f                       # deploy log
 sudo systemctl start tesla-tracker-deploy                   # check for a new commit now
-sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/auto-deploy.sh --force   # rebuild and redeploy
+sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/auto-deploy.sh --force   # redeploy
 docker logs -f tesla-tracker-prod-app-1                     # app log
 docker exec -it tesla-tracker-prod-mongo-1 mongosh tesla-miles                   # MongoDB shell
 ```

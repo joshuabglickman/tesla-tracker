@@ -8,7 +8,7 @@
 #   /srv/deploy/tesla-tracker/data/                           the app's key pair
 #   Docker volume tesla-tracker-prod_mongo-data         the MongoDB database (backed up by the ops repo)
 #
-# deploy/auto-deploy.sh builds and starts this on every new commit to main. To redeploy by hand:
+# GitHub builds the image of every new commit to main; deploy/auto-deploy.sh downloads and starts it. To redeploy by hand:
 #   sudo -u deploy /srv/deploy/tesla-tracker/checkout/deploy/auto-deploy.sh --force
 services:
   # This app's own MongoDB. No `ports:` on purpose: only the app reaches it, as mongo:27017 on this project's
@@ -27,6 +27,7 @@ services:
 
   app:
     image: tesla-tracker:prod
+    pull_policy: never # deploy/images.sh gets it
     restart: always
     # The app may only run on one server at a time (Tesla's sign-in token is single use), so it waits here until
     # deploy/standby/tesla/tesla.sh in the zen-coffee repo (cron, every minute) allows it. /gate is emptied whenever the
